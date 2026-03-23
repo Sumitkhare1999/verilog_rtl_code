@@ -1,0 +1,126 @@
+module DFFP (input clk, rstn, input din, output reg dout);
+  always @(posedge clk or negedge rstn) begin
+    if (rstn)
+      dout <= din;
+  end
+endmodule
+
+module DFFN (input clk, rstn, input din, output reg dout);
+  always @(posedge clk or negedge rstn) begin
+    if (!rstn)
+      dout <= din;
+  end
+endmodule
+
+module DFF1 (input clk, rstn, input [5:0] din, output reg [5:0] dout);
+  always @(posedge clk or negedge rstn) begin
+    if (!rstn)
+      dout <= 6'd0;
+    else
+      dout <= din;
+  end
+endmodule
+
+module comparator (input [3:0] in1, in2, output reg eq);
+  wire eq1, eq2, eq3, eq4;
+  assign eq1 = ~(in1[0] ^ in2[0]);
+  assign eq2 = ~(in1[1] ^ in2[1]);
+  assign eq3 = ~(in1[2] ^ in2[2]);
+  assign eq4 = ~(in1[3] ^ in2[3]);
+  assign eq = eq1 & eq2 & eq3 & eq4;
+
+endmodule
+
+module binary_adder (input [5:0] in1, input [5:0] in2, output [5:0] out);
+  wire c0, c1, c2, c3, c4;
+  assign out[0] = in1[0] ^ in2[0];
+  assign c0 = in1[0] & in2[0];
+  assign out[1] = in1[1] ^ in2[1] ^ c0;
+  assign c1 = (in1[1] & in2[1]) | (in2[1] & c0) | (c0 & in1[1]);
+  assign out[2] = in1[2] ^ in2[2] ^ c1;
+  assign c2 = (in1[2] & in2[2]) | (in2[2] & c1) | (c1 & in1[2]);
+  assign out[3] = in1[3] ^ in2[3] ^ c2;
+  assign c3 = (in1[3] & in2[3]) | (in2[3] & c2) | (c2 & in1[3]);
+  assign out[4] = in1[4] ^ in2[4] ^ c3;
+  assign c4 = (in1[4] & in2[4]) | (in2[4] & c3) | (c3 & in1[4]);
+  assign out[5] = in1[5] ^ in2[5] ^ c4;
+endmodule
+
+module mux2_1 (input [5:0] in1,input [5:0] in2, input s, output  [5:0] out);
+  //assign out = s ? in2 : in1;
+  assign out[0] = (in1[0] & ~s ) |(in2[0] & s );
+  assign out[1] = (in1[1] & ~s ) |(in2[1] & s );
+  assign out[2] = (in1[2] & ~s ) |(in2[2] & s );
+  assign out[3] = (in1[3] & ~s ) |(in2[3] & s );
+  assign out[4] = (in1[4] & ~s ) |(in2[4] & s );
+  assign out[5] = (in1[5] & ~s ) |(in2[5] & s );
+  
+endmodule
+
+module shift_reg_sipo (input in, input clk, input rstn, output [3:0] out);
+  DFFP d1(clk, rstn, in, out[0]);
+  DFFP d2(clk, rstn, out[0], out[1]);
+  DFFP d3(clk, rstn, out[1], out[2]);
+  DFFP d4(clk, rstn, out[2], out[3]);
+endmodule
+
+module secret_code_sipo (input in, input clk, input rstn, output [3:0] out);
+  DFFN d1(clk, rstn, in, out[0]);
+  DFFN d2(clk, rstn, out[0], out[1]);
+  DFFN d3(clk, rstn, out[1], out[2]);
+  DFFN d4(clk, rstn, out[2], out[3]);
+endmodule
+
+module check ( input in, clk, rstn, output [7:0] out,output   eq, neq,output [5:0] cnt_cycle,count_fail, count_stop,error );
+  
+  // data shift for secret code and input data
+  
+  wire [7:0] data_sipo;
+  wire sipo_in;
+  reg eq1 ;
+  secret_code_sipo s1( in,  clk,  rstn,  data_sipo[3:0]); 
+  wire sipo_in_en = (count_stop > 0  && count_stop < 16);
+  mux2_1 m6(in , 6'd0, sipo_in_en, sipo_in);
+  shift_reg_sipo s2 ( sipo_in,  clk,  rstn,  data_sipo[7:4]); 
+  assign out = data_sipo;
+ 
+  
+  comparator c1( data_sipo[3:0], data_sipo[7:4], eq);
+  assign neq = ~eq; 
+  
+  //Cycle counter
+  wire [5:0] c_cntplus1, c_cnt, c_baout;
+  DFF1 d1(clk, rstn, c_cntplus1, c_cnt);
+  binary_adder b1(c_cnt, 6'd1, c_baout);
+  mux2_1 m1(6'd0, c_baout, rstn, c_cntplus1);
+  assign cnt_cycle = c_cnt;
+
+  
+  // Fail counter
+  wire [5:0] f_cntplus1, f_cnt, f_baout, f_m5out;
+  DFF1 d2(clk, rstn, f_m5out, f_cnt);
+  binary_adder b2(f_cnt, 6'd1, f_baout);
+  wire f_sel = (c_cnt[1:0] == 2'b00) && (c_cnt != 6'd0) && neq && rstn;
+  mux2_1 m2(f_cnt, f_baout, f_sel, f_cntplus1);
+  mux2_1 m5(0, f_cntplus1, neq, f_m5out);
+  assign count_fail = f_m5out;
+  
+  //Error mux
+  wire w_error;
+  mux2_1 m3(0, 1,(count_fail >=5) , error);
+  
+  //Stop counter for next 16nS if error is 1
+   //STOP counter
+  wire [5:0] S_cntplus1, S_cnt, S_baout;
+  DFF1 d3(clk, rstn, S_cntplus1, S_cnt);
+  binary_adder b3(S_cnt, 6'd1, S_baout);
+  wire s_sel = ( error == 6'd1) /*&& (S_baout  < 6'd16)*/;
+  mux2_1 m4(6'd0, S_baout, s_sel, S_cntplus1);
+  wire [5:0] m7out ;
+  mux2_1 m7(S_cntplus1, 0,(count_fail == 0), m7out);  
+  assign count_stop = m7out;
+  
+  
+
+
+endmodule

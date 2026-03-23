@@ -1,0 +1,81 @@
+module tb;
+  reg [7:0] out; // Changed from reg to wire
+  reg [5:0]cnt,cnt_f;
+  reg [5:0] cnt_stop;
+  reg eq, neq,error;
+  reg in, clk, rstn;
+  reg in1, clk1, rstn1;
+  
+  // Instance matching your module ports: (in, clk, rstn, out)
+  check sipo(in, clk, rstn, out,eq,neq, cnt,cnt_f,cnt_stop,error);
+  //countermod8 c1( clk, rstn, cnt);
+  always #2 clk <= ~clk;
+
+  
+  initial begin
+   
+    // Initialize
+    clk <= 1;
+    rstn <= 0;
+    in  <= 0;
+    
+    $monitor("Time=%t | rstn=%b | in=%b |SIPO_IN =%b|SECRET_IN =%b| open =%b| close = %b|c_cnt =%d, |f_cnt  =%d| count stop = %d| error =%d ", $time, rstn, in, out[7:4],out[3:0], eq, neq, cnt,cnt_f,cnt_stop,error);
+    // Release reset after 3 clock cycles
+    #2 rstn <= 0; 
+    
+    // Provide data. Using #4 ensures we don't hit the exact clock edge
+    #2 in <= 1; // Shifting in 1
+    #4 in <= 0; // Shifting in 0
+    #4 in <= 1; // Shifting in 1
+    #4 in <= 1; // Shifting in 1
+    
+    #4 rstn <= 1; 
+    // cycle 1
+    // Provide data. Using #4 ensures we don't hit the exact clock edge
+    #0 in <= 1; // Shifting in 1
+    #4 in <= 0; // Shifting in 0
+    #4 in <= 1; // Shifting in 1
+    #4 in <= 1; // Shifting in 1
+    
+    // cycle 2 - 6 passing wrong input
+    repeat (9) begin
+    #4 in <= 0; // Shifting in 1
+    #4 in <= 0; // Shifting in 0
+    #4 in <= 1; // Shifting in 1
+    #4 in <= 1; // Shifting in 1 
+    end
+    
+    // cycle 7
+    // Provide data. Using #4 ensures we don't hit the exact clock edge
+    #4 in <= 1; // Shifting in 1
+    #4 in <= 0; // Shifting in 0
+    #4 in <= 1; // Shifting in 1
+    #4 in <= 1; // Shifting in 1
+	// cycle 8
+    // Provide data. Using #4 ensures we don't hit the exact clock edge
+    #4 in <= 1; // Shifting in 1
+    #4 in <= 0; // Shifting in 0
+    #4 in <= 1; // Shifting in 1
+    #4 in <= 1; // Shifting in 1
+    
+     // cycle 2 - 6 passing wrong input
+    repeat (9) begin
+    #4 in <= 0; // Shifting in 1
+    #4 in <= 0; // Shifting in 0
+    #4 in <= 1; // Shifting in 1
+    #4 in <= 1; // Shifting in 1 
+    end
+    
+   
+    
+    #4 $finish;
+  end
+
+  /*initial begin 
+      $dumpfile("dump.vcd");
+      $dumpvars(0,tb);
+      end */
+    
+   
+  
+endmodule
