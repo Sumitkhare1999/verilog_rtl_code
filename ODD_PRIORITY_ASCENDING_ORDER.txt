@@ -1,0 +1,108 @@
+//--------------------DESIGN----------------//
+// Code your design here
+module comparator_bit( input a, b, output reg [2:0] out);
+  assign out[2] = a & !b; // greater
+  assign out[1] = !a & b; //lesser
+  assign out[0] = !(a^b); //equal
+endmodule
+
+module mux3_bit ( input[2:0] a, b, input s, output reg [2:0] out);
+  assign out [0] = (a[0] & !s) |(b[0] & s);
+  assign out [1] = (a[1] & !s) |(b[1] & s);
+  assign out [2] = (a[2] & !s) |(b[2] & s);
+endmodule
+
+module comparator3_bit ( input [2:0] a, b, output reg [2:0] out);
+  wire [2:0] cout0 ,cout1, cout2, muxout1 ,muxout2;
+  
+  comparator_bit c2( a[2] , b[2] ,cout2 );
+  mux3_bit m2( cout2 , muxout1 , cout2[0] , muxout2);
+  comparator_bit c1( a[1] , b[1] ,cout1 );
+  mux3_bit m1( cout1 , cout0 , cout1[0] , muxout1);
+  comparator_bit c0( a[0] , b[0] ,cout0 );
+  assign out = muxout2;
+  
+endmodule
+
+module swap_2number (input [2:0] a,b, output [2:0] min,max);
+  
+  wire  [2:0]out;
+  wire   gt;
+  
+  comparator3_bit c3(a,b,out);
+  assign gt = out[2];
+  mux3_bit m1(a,b,gt,min);
+  mux3_bit m2(b,a,gt,max);
+  
+endmodule 
+
+module ascending_order (input [2:0] a,b,c , output [2:0] min,min1,max);
+  
+  wire [2:0] i1,i2,i3;
+  
+  swap_2number s1(a,b,i1,i2);
+  swap_2number s2(c,i2,i3,max);
+  swap_2number s3(i3,i1,min,min1);
+  
+  
+endmodule 
+
+module ascending_order_odd_even(
+  input  [2:0] a, b, c,
+  output reg [2:0] min, min1, max
+);
+  wire [2:0] s1, s2, s3;
+  wire [2:0] t1, t2, t3;
+  wire [2:0] s1_u, s2_u, s3_u;
+  wire [2:0] t1_u, t2_u, t3_u;
+
+  // First pass
+  swap_2number s11(a, b, s1, t1);
+  //// Apply odd-even condition
+  assign s1_u = (s1[0] == 0 && t1[0]) ? t1 : s1;
+  assign t1_u = (s1[0] == 0 && t1[0]) ? s1 : t1;
+
+  // Second pass
+  swap_2number s12(t1_u, c, s2, t2);
+  assign s2_u = (s2[0] == 0 && t2[0]) ? t2 : s2;
+  assign t2_u = (s2[0] == 0 && t2[0]) ? s2 : t2;
+
+  // Third pass
+  swap_2number s13(s1_u, s2_u, s3, t3);
+  assign s3_u = (s3[0] == 0 && t3[0]) ? t3 : s3;
+  assign t3_u = (s3[0] == 0 && t3[0]) ? s3 : t3;
+
+  // Outputs
+  assign min  = s3_u;
+  assign min1 = t3_u;
+  assign max  = t2_u;
+
+endmodule
+
+
+
+
+
+//---------------------------TEST BENCH-------------------//
+// Code your testbench here
+// or browse Examples
+module tb ();
+  reg [2:0] a , b, c ,d, min, min1,min2,max;
+  //comparator3_bit a0( a,b,c);
+  ascending_order_odd_even a1( a,b,c, min, min1,max);
+  
+  initial begin
+    $monitor ("IN1 %d|| IN2 %d ||  IN3 %d||OUT1 %d || OUT2 %d || OUT3 %d", a,b,c,min,min1,max);
+    //$monitor ("IN1 %b|| IN2 %b ||  GT %b||LT %b || EQ %b  ", a,b,c[2],c[1],c[0]);
+    
+    repeat (10) begin
+      a=$random;
+      b=$random;
+      c=$random;
+      #5;
+    end
+    
+    #100 $finish;
+    
+  end
+endmodule

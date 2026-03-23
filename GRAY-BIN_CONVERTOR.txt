@@ -1,0 +1,52 @@
+//--------------------DESIGN----------------//
+// Code your design here
+module GCC(input select,input[3:0]IP, output reg [3:0] OP);
+  always @(select or IP )
+    begin
+      if (select == 0) begin
+        OP[3] = IP[3];
+        OP[2] = IP[3]^ IP[2];
+        OP[1] = IP[2] ^ IP[1];
+        OP[0] = IP[1] ^ IP [0];
+        
+      end
+      else if (select == 1) begin
+        OP[3] = IP[3];
+        OP[2] = OP[3]^ IP[2];
+        OP[1] = OP[2] ^ IP[1];
+        OP[0] = OP[1] ^ IP [0];
+        
+      end
+    end
+  
+endmodule
+//---------------------------TEST BENCH-------------------//
+// Code your testbench here
+// or browse Examples
+
+module tb;
+  reg select;
+  reg [3:0] IP;
+  reg [3:0] OP ;
+  
+
+  
+  GCC gcc( select , IP, OP);
+  
+  initial begin
+    select = 1;
+   // OP=0;
+    $monitor ("time:%t,select: %d , input :%b , output %b",$time,select, IP, OP);
+    
+    #1 IP = 4'b 0000;
+    #1 IP = 4'b 0001;
+    #1 IP = 4'b 0010;
+    #1 IP = 4'b 0011;
+    #1 IP = 4'b 0100;
+    #1 IP = 4'b 0101;
+    #1 IP = 4'b 0110;
+    #1 IP = 4'b 0111;
+   
+  end 
+  
+endmodule
